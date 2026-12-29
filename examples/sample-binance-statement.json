@@ -1,0 +1,30 @@
+{
+  "source": "made-up-sample",
+  "reportPeriod": {
+    "start": "2026-12-21",
+    "end": "2026-12-26"
+  },
+  "currency": "USD",
+  "openingValue": "1595.72",
+  "periodChange": "124.71",
+  "closingValue": "1720.43",
+  "wallets": {
+    "funding": "0.00",
+    "spotAndMargin": "0.74",
+    "futures": "0.00",
+    "options": "0.00",
+    "earn": "1719.69",
+    "stock": "0.00",
+    "alpha": "0.00"
+  },
+  "holdings": [
+    { "symbol": "BTC", "quantity": "0.023987", "usdPrice": "49343.15" },
+    { "symbol": "LTC", "quantity": "4.492654", "usdPrice": "42.19" },
+    { "symbol": "ETH", "quantity": "0.118111", "usdPrice": "1579.52" },
+    { "symbol": "UNI", "quantity": "32.096044", "usdPrice": "4.547" },
+    { "symbol": "ADA", "quantity": "110.572386", "usdPrice": "0.1271" },
+    { "symbol": "USDT", "quantity": "0.618616", "usdPrice": "1" },
+    { "symbol": "SXT", "quantity": "16.021790", "usdPrice": "0.00664" },
+    { "symbol": "ETHW", "quantity": "0.111857", "usdPrice": "0.13516" }
+  ]
+}

@@ -1,0 +1,130 @@
+# Portfolio Compass Architecture
+
+**Version:** 0.1  
+**Status:** Initial architecture; reflects the implementation after delivery phases 0–3.  
+**Last updated:** 2026-12-28
+
+## Purpose and scope
+
+Portfolio Compass is a local, read-only portfolio review application. It imports a Binance account-statement PDF, stores a normalized snapshot, resolves asset symbols to CoinGecko coin IDs, and retrieves market data for USD valuation.
+
+The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, and CoinGecko pricing. Dashboard calculations and presentation, risk and stress testing, AI review, and decision recording remain planned work.
+
+The application does not connect to Binance, place trades, calculate cost basis or taxes, or import transaction/fee ledgers. The current Binance PDF is a period snapshot and does not provide individual fee or transaction records.
+
+## System context
+
+```mermaid
+flowchart LR
+    User -->|PDF upload and review| Browser[React client]
+    Browser -->|HTTP /api| Server[Express API on 127.0.0.1]
+    Server -->|parse in memory| Parser[Binance PDF parser]
+    Server -->|read and write| DB[(Local SQLite database)]
+    Server -->|search and market data| CG[CoinGecko Demo API]
+    Server -->|future, privacy-reviewed payload| AI[AI provider - planned]
+```
+
+The server and Vite development server bind to loopback only. In development, Vite proxies `/api` requests to the Express server. The server owns API credentials and database access; credentials are not exposed to the browser.
+
+Loopback binding is a network exposure reduction, not an authentication boundary. The current application does not implement user authentication or multi-user isolation and should be treated as a single-user local application.
+
+## Components
+
+| Component | Responsibility | Implementation |
+| --- | --- | --- |
+| React client | Application shell and future portfolio UI | React, TypeScript, Vite |
+| Express API | Health, statement preview/import, snapshots, asset mappings, pricing | Node.js, Express, TypeScript |
+| Statement parser | Extracts supported period totals, wallet balances, and consolidated holdings | `pdf-parse`; uploaded PDF held in memory |
+| Snapshot repository | Validates holding rows and atomically creates or replaces a period snapshot | `better-sqlite3` |
+| CoinGecko service | Resolves symbols, stores user-confirmed mappings, fetches and caches market data | CoinGecko Demo API |
+| SQLite | Local durable store for snapshots, holdings, mappings, prices, and import history | `data/portfolio-compass.sqlite` by default |
+
+## Runtime and configuration
+
+- Node.js 22 or newer and npm.
+- `npm run dev` starts the client and server together.
+- The Express server listens on `127.0.0.1:3001` by default; `PORT` may change its port.
+- Vite listens on `127.0.0.1:5173` in development and proxies `/api` to port 3001.
+- `DATABASE_PATH` may override the default SQLite file location.
+- `COINGECKO_API_KEY` is sent only as the `x-cg-demo-api-key` request header when configured.
+- `GEMINI_API_KEY` is reserved for the planned AI integration and is not currently used.
+- Local `.env`, statement PDFs, SQLite files, and build/dependency output are excluded from Git.
+
+## Main data flows
+
+### Statement preview
+
+1. The client submits a PDF as multipart field `statement` to `POST /api/statements/preview`.
+2. Multer accepts one PDF up to 10 MB in memory. No uploaded file is saved.
+3. The parser extracts the statement period, report date, USD totals, wallet balances, and consolidated holdings.
+4. The API returns a normalized preview. Account identifiers, names, and email addresses are not part of the normalized result.
+
+### Import and re-import
+
+1. The client submits the PDF to `POST /api/statements/import`.
+2. Parsing and normalization run as in preview.
+3. Holding rows are validated. Invalid rows are reported and excluded; valid rows can still be imported.
+4. A SQLite transaction inserts or updates the snapshot identified by statement-period start and end dates, replaces that snapshot's holdings, and appends an import-history record with a normalized-data hash and bad-row report.
+5. Re-importing the same period retains its snapshot ID and replaces the stored holdings. Different periods remain distinct.
+
+Only normalized statement data is persisted; the source PDF and personal identifiers are not. Although fee and transaction tables exist in the schema for future sources, this PDF parser does not populate them.
+
+### Asset resolution and pricing
+
+1. `POST /api/pricing/snapshot/:id` reads the imported holdings.
+2. The server uses a persisted ticker-to-CoinGecko mapping if present. Otherwise, it searches CoinGecko and accepts a canonical mapping for the sample's known assets or a unique exact-symbol result. Unresolved/ambiguous symbols are not priced automatically.
+3. A mapping can be confirmed or cleared through `PUT /api/assets/:symbol`. Mappings are keyed by ticker and contain the CoinGecko ID, name, inferred group, and mapping status.
+4. Matched CoinGecko IDs are requested in batches of up to 250 from `/coins/markets`, with USD prices, market capitalization, volume, and price-change fields.
+5. Results are cached in SQLite for 15 minutes. Prices are joined to quantities in the API response to calculate estimated USD position values and the priced subtotal.
+6. Unknown or unpriced positions remain in the response and are excluded from the total with a warning.
+
+Current asset groups are BTC, ETH, Stablecoins, Altcoins, Wrapped, and Other. Group inference is currently a small code-level classification and is not yet editable through the API.
+
+## API surface
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/health` | Liveness check |
+| `POST` | `/api/statements/preview` | Parse and preview an in-memory PDF |
+| `POST` | `/api/statements/import` | Import or replace a period snapshot |
+| `GET` | `/api/snapshots` | List imported periods |
+| `GET` | `/api/snapshots/:id` | Retrieve one snapshot and its holdings |
+| `GET` | `/api/assets` | List stored ticker mappings |
+| `PUT` | `/api/assets/:symbol` | Set or clear a mapping |
+| `POST` | `/api/pricing/snapshot/:id` | Resolve mappings and return priced snapshot positions |
+
+Errors use an HTTP error status with a JSON `error` message when handled by these routes. A malformed or unsupported PDF is rejected rather than stored.
+
+## Persistence model
+
+| Table | Purpose |
+| --- | --- |
+| `snapshot` | One row per statement-period start/end, report totals, wallet balances, and latest import time |
+| `holding` | Normalized per-symbol quantity and period values, owned by a snapshot |
+| `asset` | Persistent symbol-to-CoinGecko mapping, status, and asset group |
+| `price` | Latest cached CoinGecko USD market values and retrieval time, keyed by CoinGecko ID |
+| `import_history` | One record per import attempt, normalized-data SHA-256 hash, result, bad rows, and import time |
+| `fee` | Reserved for fees from a future supported data source |
+| `transaction` | Reserved for activity from a future supported data source |
+
+Foreign keys are enabled. Snapshot replacement and holding replacement are transactional. Monetary/quantity values from the statement are stored as decimal strings; current market calculations convert quantities and provider prices to JavaScript numbers.
+
+## Privacy and security boundaries
+
+- The PDF is parsed in memory, with a 10 MB upload limit and one file per request.
+- The parser's normalized contract does not include account ID, email, entity name, or other personal identifiers.
+- The database and credentials remain local and are ignored by Git.
+- CoinGecko search requests contain unresolved asset symbols and market requests contain resolved coin IDs. Neither request contains the statement PDF, account identifiers, or wallet balances.
+- The current pricing request is initiated for a locally selected snapshot. AI/provider transmission has not been implemented.
+- The server is loopback-only but has no authentication. Any process able to access the local service can call its endpoints.
+- Provider availability, rate limits, API errors, and unpriced assets can prevent or limit valuation. The app must retain unknown status rather than inventing a price.
+- Manually supplied CoinGecko IDs are currently persisted without a provider-side verification request; users must confirm that a mapping identifies the intended asset.
+
+## Current limitations and planned evolution
+
+1. **Phase 4 — Dashboard and comparisons:** display snapshots and distinguish CoinGecko market-price changes from portfolio changes between statement periods.
+2. **Phase 5 — Risk and stress testing:** implement and test allocation, concentration, stablecoin share, liquidity indicators, and editable stress assumptions.
+3. **Phase 6 — AI review and decisions:** define a versioned JSON schema, preview the exact anonymized payload, validate model output and symbol allowlists, and persist reviews/decisions. Provider consent and privacy disclosure must be explicit.
+4. **Phase 7 — Sharing and packaging:** review CoinGecko and AI-provider terms, setup and secrets guidance, and privacy/security expectations before offering the application to others.
+
+Before public or multi-user deployment, the loopback-only, no-auth design must be replaced with an explicitly designed deployment and access-control model. CoinGecko Demo licensing is also not assumed to permit public or commercial use.

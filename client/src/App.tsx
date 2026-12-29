@@ -25,6 +25,15 @@ function App() {
         Server status:{' '}
         <strong>{health ? `${health.status} (${health.service})` : 'Unavailable'}</strong>
       </p>
+      <footer>
+        <a
+          href="https://www.coingecko.com/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Data provided by CoinGecko
+        </a>
+      </footer>
     </main>
   )
 }

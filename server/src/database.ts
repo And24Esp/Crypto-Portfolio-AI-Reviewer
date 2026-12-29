@@ -90,5 +90,25 @@ function createSchema(database: Database): void {
       ON snapshot(report_start, report_end);
     CREATE INDEX IF NOT EXISTS idx_holding_snapshot
       ON holding(snapshot_id);
+
+    CREATE TABLE IF NOT EXISTS asset (
+      symbol TEXT PRIMARY KEY,
+      name TEXT,
+      coingecko_id TEXT,
+      asset_group TEXT NOT NULL DEFAULT 'Other',
+      mapping_status TEXT NOT NULL DEFAULT 'unknown',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS price (
+      coingecko_id TEXT PRIMARY KEY,
+      usd_price TEXT,
+      usd_market_cap TEXT,
+      usd_24h_volume TEXT,
+      usd_change_24h TEXT,
+      usd_change_7d TEXT,
+      usd_change_30d TEXT,
+      fetched_at TEXT NOT NULL
+    );
   `);
 }

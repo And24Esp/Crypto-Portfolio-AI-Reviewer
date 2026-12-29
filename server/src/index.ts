@@ -4,6 +4,13 @@ import multer from "multer";
 import { parseStatementPdf } from "./statementParser";
 import { openDatabase } from "./database";
 import { getSnapshot, importSnapshot, listSnapshots } from "./snapshotRepository";
+import {
+  fetchMarkets,
+  listAssetMappings,
+  resolveAsset,
+  setAssetMapping,
+} from "./coingeckoService";
+import type { AssetMapping } from "./coingeckoService";
 
 const host = "127.0.0.1";
 const port = Number(process.env.PORT ?? 3001);
@@ -74,6 +81,99 @@ app.get("/api/snapshots/:id", (request, response) => {
     return;
   }
   response.json(snapshot);
+});
+
+app.get("/api/assets", (_request, response) => {
+  response.json(listAssetMappings(database));
+});
+
+app.put("/api/assets/:symbol", (request, response) => {
+  const symbol = request.params.symbol;
+  const coingeckoId = typeof request.body?.coingeckoId === "string"
+    ? request.body.coingeckoId.trim()
+    : "";
+  const name = typeof request.body?.name === "string" ? request.body.name.trim() : null;
+
+  if (!/^[A-Za-z][A-Za-z0-9]{0,11}$/.test(symbol)) {
+    response.status(400).json({ error: "Invalid asset symbol" });
+    return;
+  }
+
+  response.json(setAssetMapping(database, symbol, coingeckoId || null, name));
+});
+
+app.post("/api/pricing/snapshot/:id", async (request, response) => {
+  const id = Number(request.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    response.status(400).json({ error: "Invalid snapshot ID" });
+    return;
+  }
+
+  const snapshot = getSnapshot(database, id) as
+    | {
+        holdings: Array<{ symbol: string; quantity: string }>;
+      }
+    | null;
+  if (!snapshot) {
+    response.status(404).json({ error: "Snapshot not found" });
+    return;
+  }
+
+  try {
+    const mappings: AssetMapping[] = [];
+    for (const holding of snapshot.holdings) {
+      mappings.push(await resolveAsset(database, holding.symbol));
+    }
+
+    const matchedIds = mappings
+      .filter((mapping) => mapping.mappingStatus === "matched" && mapping.coingeckoId)
+      .map((mapping) => mapping.coingeckoId as string);
+    const markets = await fetchMarkets(database, matchedIds);
+    const marketById = new Map(markets.map((market) => [market.id, market]));
+
+    const positions = snapshot.holdings.map((holding) => {
+      const mapping = mappings.find((item) => item.symbol === holding.symbol);
+      const market = mapping?.coingeckoId
+        ? marketById.get(mapping.coingeckoId)
+        : undefined;
+      const quantity = Number(holding.quantity);
+      const usdPrice = market?.current_price ?? null;
+      return {
+        symbol: holding.symbol,
+        quantity: holding.quantity,
+        coinGeckoId: mapping?.coingeckoId ?? null,
+        mappingStatus: mapping?.mappingStatus ?? "unknown",
+        usdPrice,
+        usdValue: usdPrice === null ? null : quantity * usdPrice,
+        marketCap: market?.market_cap ?? null,
+        usd24hVolume: market?.total_volume ?? null,
+        usdChange24h: market?.price_change_24h ?? null,
+        usdChange7d: market?.price_change_percentage_7d_in_currency ?? null,
+        usdChange30d: market?.price_change_percentage_30d_in_currency ?? null,
+      };
+    });
+
+    const pricedPositions = positions.filter((position) => position.usdValue !== null);
+    const totalUsdValue = pricedPositions.reduce(
+      (total, position) => total + (position.usdValue as number),
+      0,
+    );
+    const unknownPositions = positions.filter((position) => position.usdValue === null);
+
+    response.json({
+      snapshotId: id,
+      currency: "USD",
+      totalUsdValue,
+      positions,
+      unknownSymbols: unknownPositions.map((position) => position.symbol),
+      warning: unknownPositions.length
+        ? "Unknown or unpriced assets are excluded from totals"
+        : null,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to fetch prices";
+    response.status(502).json({ error: message });
+  }
 });
 
 app.listen(port, host, () => {

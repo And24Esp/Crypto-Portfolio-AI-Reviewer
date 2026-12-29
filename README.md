@@ -2,7 +2,7 @@
 
 Portfolio Compass is a local, read-only tool that turns a weekly Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
 
-> **Status:** planned; nothing is implemented yet. The name is a placeholder. AI output is a prompt for own research, not financial advice.
+> **Status:** in progress; phases 0–3 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
 
 ## 1. Weekly workflow
 
@@ -35,6 +35,8 @@ CoinGecko Demo API -> prices/market -> Calculator -> React dashboard
 ```
 
 Node.js and Express server, built-in SQLite, React, TypeScript and Vite. API keys stay on the server, which listens on `127.0.0.1` only.
+
+See [docs/architecture.md](./docs/architecture.md) for the current system components, data flows, API, persistence model, privacy boundaries, and planned evolution.
 
 ## 4. Data sources
 
@@ -115,6 +117,8 @@ An account ID and email must be stripped before the app stores or sends statemen
 Phase 1 provides a PDF preview endpoint at `POST /api/statements/preview`. The multipart upload field name is `statement`, and the response contains only normalized period, USD wallet, and consolidated holding data. The source PDF is parsed only in memory and is not persisted.
 
 Phase 2 stores normalized, account-safe snapshots in SQLite. `POST /api/statements/import` imports or updates the same report period atomically. `GET /api/snapshots` lists stored periods and `GET /api/snapshots/:id` returns a complete snapshot.
+
+Phase 3 resolves snapshot symbols through CoinGecko, stores persistent ticker-to-CoinGecko mappings and market data, and returns live USD valuation. Ambiguous matches remain unknown until manually confirmed. `PUT /api/assets/:symbol` records an approved mapping. `POST /api/pricing/snapshot/:id` refreshes or uses cached market data and excludes unpriced positions from totals.
 
 ## 11. Local development
 

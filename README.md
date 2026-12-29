@@ -42,7 +42,7 @@ See [docs/architecture.md](./docs/architecture.md) for the current system compon
 
 ### CoinGecko Demo plan
 
-- 10,000 calls a month and 30 a minute. Weekly use should be far below this.
+- 10,000 calls a month and 100 a minute. Weekly use should be far below this.
 - Attribution is required; show “Data provided by CoinGecko” with a link.
 - The Demo plan is suitable for the initial personal-use implementation. Before sharing the app with others or offering it commercially, review CoinGecko's current licensing terms and move to an appropriate plan if required.
 - Batch price requests, cache results and store CoinGecko coin IDs, not only tickers.
@@ -83,7 +83,7 @@ Rules for the model: return structured JSON; use only supplied data for facts an
 
 ## 7. Data model
 
-`snapshot` (statement period and import time), `holding`, `asset` (ticker, CoinGecko ID, group), `price`, `fee`, `transaction`, `review` (input sent, model, output, time) and `decision`.
+`snapshot` (statement period and import time), `holding` (symbol, wallet allocation, quantity and period values), `asset` (ticker, CoinGecko ID, group), `price`, `fee`, `transaction`, `review` (input sent, model, output, time) and `decision`.
 
 Asset groups: BTC, ETH, Stablecoins, Altcoins, Wrapped and Other.
 

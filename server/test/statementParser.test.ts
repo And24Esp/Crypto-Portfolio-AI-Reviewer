@@ -30,6 +30,13 @@ BTC
 Bitcoin 0.023987 0.023987 / 0.000001 $49,343.150000 $45,039.830000 / $4,303.320000 $1,183.59 $1,080.35 / $103.24
 ETH
 Ethereum 0.118111 0.118098 / 0.000013 $1,579.520000 $1,487.330000 / $92.190000 $186.56 $175.65 / $10.91
+Earn Top 10 Holdings
+BTC
+Bitcoin 0.023987 0.023987 / 0.000001 $49,343.150000 $45,039.830000 / $4,303.320000 $1,183.59 $1,080.35 / $103.24
+ETH
+Ethereum 0.118111 0.118098 / 0.000013 $1,579.520000 $1,487.330000 / $92.190000 $186.56 $175.65 / $10.91
+Spot Top 10 Holdings
+Page 4 /25
 `;
 
 test("parses a made-up statement into privacy-safe snapshot data", () => {
@@ -44,6 +51,7 @@ test("parses a made-up statement into privacy-safe snapshot data", () => {
   assert.deepEqual(snapshot.holdings, [
     {
       symbol: "BTC",
+      wallet: "Earn",
       quantity: "0.023987",
       quantityChange: "0.000001",
       beginningUsdValue: "1080.35",
@@ -51,6 +59,7 @@ test("parses a made-up statement into privacy-safe snapshot data", () => {
     },
     {
       symbol: "ETH",
+      wallet: "Earn",
       quantity: "0.118111",
       quantityChange: "0.000013",
       beginningUsdValue: "175.65",

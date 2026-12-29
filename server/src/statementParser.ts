@@ -2,6 +2,7 @@ import { PDFParse } from "pdf-parse";
 
 export type StatementHolding = {
   symbol: string;
+  wallet: string;
   quantity: string;
   quantityChange: string;
   beginningUsdValue: string;
@@ -99,6 +100,38 @@ export function parseStatementText(text: string): StatementSnapshot {
     throw new Error("PDF is missing consolidated holdings");
   }
 
+  const walletSections: Array<{ heading: RegExp; wallet: string }> = [
+    { heading: /Funding Top 10 Holdings/i, wallet: "Funding" },
+    { heading: /Spot Top 10 Holdings/i, wallet: "Spot & Margin" },
+    { heading: /Futures Top 10 Holdings/i, wallet: "Futures" },
+    { heading: /Options Top 10 Holdings/i, wallet: "Options" },
+    { heading: /Earn Top 10 Holdings/i, wallet: "Earn" },
+    { heading: /Stock Top 10 Holdings/i, wallet: "Stock" },
+    { heading: /Alpha Top 10 Holdings/i, wallet: "Alpha" },
+  ];
+  const holdingsByWallet = new Map<string, Set<string>>();
+  for (const section of walletSections) {
+    const headingMatch = section.heading.exec(text);
+    if (!headingMatch) continue;
+    const sectionStart = headingMatch.index + headingMatch[0].length;
+    const remaining = text.slice(sectionStart);
+    const sectionEndMatch = remaining.search(/(?:Page \d+ \/25|(?:Funding|Spot|Futures|Options|Earn|Stock|Alpha) Top 10 Holdings)/i);
+    const sectionText = sectionEndMatch >= 0 ? remaining.slice(0, sectionEndMatch) : remaining;
+    const symbols = new Set<string>();
+    for (const match of sectionText.matchAll(/^([A-Z][A-Z0-9]{1,11})\s*$/gm)) {
+      symbols.add(match[1]);
+    }
+    holdingsByWallet.set(section.wallet, symbols);
+  }
+
+  const walletBySymbol = new Map<string, string>();
+  for (const [wallet, symbols] of holdingsByWallet) {
+    for (const symbol of symbols) {
+      const existing = walletBySymbol.get(symbol);
+      walletBySymbol.set(symbol, existing ? `${existing}, ${wallet}` : wallet);
+    }
+  }
+
   const holdingPattern = new RegExp(
     `^([A-Z][A-Z0-9]{1,11})\\r?\\n[^\\r\\n]*?\\s(${decimalPattern})\\s+(${decimalPattern})\\s*/\\s*([+-]?${decimalPattern})\\s+\\$${decimalPattern}\\s+\\$(${decimalPattern})\\s*/\\s*\\$${decimalPattern}\\s+\\$${decimalPattern}\\s+\\$(${decimalPattern})\\s*/\\s*\\$(${decimalPattern})`,
     "gm",
@@ -108,6 +141,7 @@ export function parseStatementText(text: string): StatementSnapshot {
     const [, symbol, quantity, , quantityChange, , beginningValue, periodChange] = match;
     holdings.push({
       symbol,
+      wallet: walletBySymbol.get(symbol) ?? "Unknown",
       quantity: normalizeNumber(quantity),
       quantityChange: normalizeNumber(quantityChange),
       beginningUsdValue: normalizeNumber(beginningValue),

@@ -2,7 +2,7 @@
 
 **Version:** 0.1  
 **Status:** Initial architecture; reflects the implementation after delivery phases 0–3.  
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## Purpose and scope
 
@@ -100,7 +100,7 @@ Errors use an HTTP error status with a JSON `error` message when handled by thes
 | Table | Purpose |
 | --- | --- |
 | `snapshot` | One row per statement-period start/end, report totals, wallet balances, and latest import time |
-| `holding` | Normalized per-symbol quantity and period values, owned by a snapshot |
+| `holding` | Normalized per-symbol wallet allocation, quantity and period values, owned by a snapshot |
 | `asset` | Persistent symbol-to-CoinGecko mapping, status, and asset group |
 | `price` | Latest cached CoinGecko USD market values and retrieval time, keyed by CoinGecko ID |
 | `import_history` | One record per import attempt, normalized-data SHA-256 hash, result, bad rows, and import time |
@@ -108,6 +108,96 @@ Errors use an HTTP error status with a JSON `error` message when handled by thes
 | `transaction` | Reserved for activity from a future supported data source |
 
 Foreign keys are enabled. Snapshot replacement and holding replacement are transactional. Monetary/quantity values from the statement are stored as decimal strings; current market calculations convert quantities and provider prices to JavaScript numbers.
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    SNAPSHOT ||--o{ HOLDING : contains
+    SNAPSHOT ||--o{ IMPORT_HISTORY : records
+    SNAPSHOT ||--o{ FEE : may_contain
+    SNAPSHOT ||--o{ TRANSACTION : may_contain
+
+    ASSET ||--o| PRICE : has_cached_by_coin_id
+
+    SNAPSHOT {
+        integer id PK
+        text report_start
+        text report_end
+        text report_date
+        text currency
+        text opening_value
+        text period_change
+        text closing_value
+        text funding_value
+        text spot_margin_value
+        text futures_value
+        text options_value
+        text earn_value
+        text stock_value
+        text alpha_value
+        text imported_at
+    }
+
+    HOLDING {
+        integer id PK
+        integer snapshot_id FK
+        text symbol
+        text wallet
+        text quantity
+        text quantity_change
+        text beginning_usd_value
+        text period_usd_change
+    }
+
+    ASSET {
+        text symbol PK
+        text name
+        text coingecko_id
+        text asset_group
+        text mapping_status
+        text updated_at
+    }
+
+    PRICE {
+        text coingecko_id PK
+        text usd_price
+        text usd_market_cap
+        text usd_24h_volume
+        text usd_change_24h
+        text usd_change_7d
+        text usd_change_30d
+        text fetched_at
+    }
+
+    IMPORT_HISTORY {
+        integer id PK
+        integer snapshot_id FK
+        text normalized_hash
+        text result
+        text bad_rows
+        text imported_at
+    }
+
+    FEE {
+        integer id PK
+        integer snapshot_id FK
+        text asset
+        text amount
+        text currency
+        text source
+    }
+
+    TRANSACTION {
+        integer id PK
+        integer snapshot_id FK
+        text kind
+        text asset
+        text amount
+        text occurred_at
+        text source
+    }
+```
 
 ## Privacy and security boundaries
 

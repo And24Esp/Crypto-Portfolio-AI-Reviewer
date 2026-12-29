@@ -20,7 +20,9 @@ export function validateSnapshot(snapshot: StatementSnapshot): string[] {
     if (!/^[A-Z][A-Z0-9]{1,11}$/.test(holding.symbol)) {
       badRows.push(`Invalid symbol: ${holding.symbol}`);
     }
-    for (const [field, value] of Object.entries(holding).filter(([key]) => key !== "symbol")) {
+    for (const [field, value] of Object.entries(holding).filter(
+      ([key]) => key !== "symbol" && key !== "wallet",
+    )) {
       if (!isDecimal(value)) {
         badRows.push(`Invalid ${field} for ${holding.symbol}: ${value}`);
       }
@@ -109,13 +111,14 @@ export function importSnapshot(database: Database, snapshot: StatementSnapshot):
 
     const insertHolding = database.prepare(`
       INSERT INTO holding (
-        snapshot_id, symbol, quantity, quantity_change, beginning_usd_value, period_usd_change
-      ) VALUES (?, ?, ?, ?, ?, ?)
+        snapshot_id, symbol, wallet, quantity, quantity_change, beginning_usd_value, period_usd_change
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
     for (const holding of validHoldings) {
       insertHolding.run(
         snapshotId,
         holding.symbol,
+        holding.wallet ?? "Unknown",
         holding.quantity,
         holding.quantityChange,
         holding.beginningUsdValue,
@@ -187,7 +190,7 @@ export function getSnapshot(database: Database, id: number): unknown | null {
   if (!snapshot) return null;
 
   const holdings = database.prepare(`
-    SELECT symbol, quantity, quantity_change AS quantityChange,
+    SELECT symbol, wallet, quantity, quantity_change AS quantityChange,
       beginning_usd_value AS beginningUsdValue, period_usd_change AS periodUsdChange
     FROM holding
     WHERE snapshot_id = ?

@@ -24,6 +24,7 @@ function makeSnapshot(): StatementSnapshot {
     holdings: [
       {
         symbol: "BTC",
+        wallet: "Earn",
         quantity: "0.023987",
         quantityChange: "0.000001",
         beginningUsdValue: "1080.35",
@@ -45,6 +46,7 @@ test("creates and atomically updates the same statement period", () => {
     ...updatedSnapshot.holdings,
     {
       symbol: "ETH",
+      wallet: "Earn",
       quantity: "0.118111",
       quantityChange: "0.000013",
       beginningUsdValue: "175.65",
@@ -58,9 +60,10 @@ test("creates and atomically updates the same statement period", () => {
   assert.equal(listSnapshots(database).length, 1);
 
   const stored = getSnapshot(database, created.snapshotId) as {
-    holdings: Array<{ symbol: string }>;
+    holdings: Array<{ symbol: string; wallet: string }>;
   };
   assert.deepEqual(stored.holdings.map((holding) => holding.symbol), ["BTC", "ETH"]);
+  assert.deepEqual(stored.holdings.map((holding) => holding.wallet), ["Earn", "Earn"]);
   database.close();
 });
 
@@ -69,6 +72,7 @@ test("reports and excludes invalid holding rows", () => {
   const snapshot = makeSnapshot();
   snapshot.holdings.push({
     symbol: "BAD!",
+    wallet: "Unknown",
     quantity: "not-a-number",
     quantityChange: "0",
     beginningUsdValue: "0",

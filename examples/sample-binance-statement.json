@@ -18,13 +18,13 @@
     "alpha": "0.00"
   },
   "holdings": [
-    { "symbol": "BTC", "quantity": "0.023987", "usdPrice": "49343.15" },
-    { "symbol": "LTC", "quantity": "4.492654", "usdPrice": "42.19" },
-    { "symbol": "ETH", "quantity": "0.118111", "usdPrice": "1579.52" },
-    { "symbol": "UNI", "quantity": "32.096044", "usdPrice": "4.547" },
-    { "symbol": "ADA", "quantity": "110.572386", "usdPrice": "0.1271" },
-    { "symbol": "USDT", "quantity": "0.618616", "usdPrice": "1" },
-    { "symbol": "SXT", "quantity": "16.021790", "usdPrice": "0.00664" },
-    { "symbol": "ETHW", "quantity": "0.111857", "usdPrice": "0.13516" }
+    { "symbol": "BTC", "wallet": "Earn", "quantity": "0.023987", "usdPrice": "49343.15" },
+    { "symbol": "LTC", "wallet": "Earn", "quantity": "4.492654", "usdPrice": "42.19" },
+    { "symbol": "ETH", "wallet": "Earn", "quantity": "0.118111", "usdPrice": "1579.52" },
+    { "symbol": "UNI", "wallet": "Earn", "quantity": "32.096044", "usdPrice": "4.547" },
+    { "symbol": "ADA", "wallet": "Earn", "quantity": "110.572386", "usdPrice": "0.1271" },
+    { "symbol": "USDT", "wallet": "Spot & Margin", "quantity": "0.618616", "usdPrice": "1" },
+    { "symbol": "SXT", "wallet": "Spot & Margin", "quantity": "16.021790", "usdPrice": "0.00664" },
+    { "symbol": "ETHW", "wallet": "Spot & Margin", "quantity": "0.111857", "usdPrice": "0.13516" }
   ]
 }

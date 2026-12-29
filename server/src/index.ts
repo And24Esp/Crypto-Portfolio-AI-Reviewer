@@ -111,7 +111,7 @@ app.post("/api/pricing/snapshot/:id", async (request, response) => {
 
   const snapshot = getSnapshot(database, id) as
     | {
-        holdings: Array<{ symbol: string; quantity: string }>;
+        holdings: Array<{ symbol: string; wallet: string; quantity: string }>;
       }
     | null;
   if (!snapshot) {
@@ -140,6 +140,7 @@ app.post("/api/pricing/snapshot/:id", async (request, response) => {
       const usdPrice = market?.current_price ?? null;
       return {
         symbol: holding.symbol,
+        wallet: holding.wallet,
         quantity: holding.quantity,
         coinGeckoId: mapping?.coingeckoId ?? null,
         mappingStatus: mapping?.mappingStatus ?? "unknown",

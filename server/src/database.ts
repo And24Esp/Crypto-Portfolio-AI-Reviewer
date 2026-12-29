@@ -48,6 +48,7 @@ function createSchema(database: Database): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       snapshot_id INTEGER NOT NULL,
       symbol TEXT NOT NULL,
+      wallet TEXT NOT NULL DEFAULT 'Unknown',
       quantity TEXT NOT NULL,
       quantity_change TEXT NOT NULL,
       beginning_usd_value TEXT NOT NULL,
@@ -111,4 +112,13 @@ function createSchema(database: Database): void {
       fetched_at TEXT NOT NULL
     );
   `);
+
+  const holdingColumns = database
+    .prepare("PRAGMA table_info(holding)")
+    .all() as Array<{ name: string }>;
+  if (!holdingColumns.some((column) => column.name === "wallet")) {
+    database.exec(
+      "ALTER TABLE holding ADD COLUMN wallet TEXT NOT NULL DEFAULT 'Unknown'",
+    );
+  }
 }

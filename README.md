@@ -92,10 +92,13 @@ One snapshot represents one Binance statement period. Re-importing the same peri
 | Phase | Deliverable | Done when |
 | --- | --- | --- |
 | 0 | Skeleton, `.gitignore`, sample statement | App starts; no secrets tracked |
-| 1 | Import | Re-importing the same statement period updates it without duplicates; bad rows and ignored transaction types are reported |
-| 2 | Pricing and dashboard | Totals match a hand check |
-| 3 | Risk signals and stress test | Calculations have tests |
-| 4 | AI review and decisions | Preview shows exactly what is sent; invalid output is rejected |
+| 1 | Parser and privacy contract | Real and made-up PDFs produce the same redacted normalized structure; account ID/email and names are excluded |
+| 2 | Import and snapshots | Re-importing updates the same statement period without duplicate holdings or transactions; bad rows are reported |
+| 3 | Asset resolution and pricing | CoinGecko IDs are resolved or marked unknown; cached and batched requests are used; totals match a hand check |
+| 4 | Dashboard and week-over-week changes | Allocation, concentration, stablecoin share and portfolio-period changes are correct |
+| 5 | Risk signals and stress tests | Calculations have tests, including unpriced and zero-value assets |
+| 6 | AI review and decisions | Preview exactly matches the provider payload; structured output and symbol allowlists are enforced |
+| 7 | Sharing and packaging checks | Public setup, secret handling, provider disclosures and licensing checks are complete |
 
 ## 9. Configuration and privacy
 
@@ -108,6 +111,8 @@ Copy `.env.example` to `.env` and replace the placeholders locally. The real sta
 The parser should treat the Binance PDF as a statement-period snapshot, not as a trade ledger. Its supplied holdings, opening/closing USD values and wallet categories can be imported, while fees and individual transactions require a separate export or source.
 
 An account ID and email must be stripped before the app stores or sends statement data. The repository includes a redacted made-up statement fixture at `examples/sample-binance-statement.json`.
+
+Phase 1 provides a PDF preview endpoint at `POST /api/statements/preview`. The multipart upload field name is `statement`, and the response contains only normalized period, USD wallet, and consolidated holding data. The source PDF is parsed only in memory and is not persisted.
 
 ## 11. Local development
 

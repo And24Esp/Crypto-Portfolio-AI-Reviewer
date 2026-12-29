@@ -114,6 +114,8 @@ An account ID and email must be stripped before the app stores or sends statemen
 
 Phase 1 provides a PDF preview endpoint at `POST /api/statements/preview`. The multipart upload field name is `statement`, and the response contains only normalized period, USD wallet, and consolidated holding data. The source PDF is parsed only in memory and is not persisted.
 
+Phase 2 stores normalized, account-safe snapshots in SQLite. `POST /api/statements/import` imports or updates the same report period atomically. `GET /api/snapshots` lists stored periods and `GET /api/snapshots/:id` returns a complete snapshot.
+
 ## 11. Local development
 
 Requirements:

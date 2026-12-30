@@ -1,7 +1,7 @@
 # Portfolio Compass Architecture
 
 **Version:** 0.1  
-**Status:** Initial architecture; reflects the implementation after delivery phases 0–3.  
+**Status:** Initial architecture; reflects the implementation after delivery phases 0–4.  
 **Last updated:** 2026-12-29
 
 ## Purpose and scope
@@ -92,6 +92,7 @@ Current asset groups are BTC, ETH, Stablecoins, Altcoins, Wrapped, and Other. Gr
 | `GET` | `/api/assets` | List stored ticker mappings |
 | `PUT` | `/api/assets/:symbol` | Set or clear a mapping |
 | `POST` | `/api/pricing/snapshot/:id` | Resolve mappings and return priced snapshot positions |
+| `GET` | `/api/dashboard/:id` | Return allocation, concentration, stablecoin share, wallet allocation and period changes |
 
 Errors use an HTTP error status with a JSON `error` message when handled by these routes. A malformed or unsupported PDF is rejected rather than stored.
 

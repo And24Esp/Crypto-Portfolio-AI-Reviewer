@@ -2,7 +2,7 @@
 
 Portfolio Compass is a local, read-only tool that turns a weekly Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
 
-> **Status:** in progress; phases 0–3 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
+> **Status:** in progress; phases 0–4 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
 
 ## 1. Weekly workflow
 
@@ -43,7 +43,7 @@ See [docs/architecture.md](./docs/architecture.md) for the current system compon
 ### CoinGecko Demo plan
 
 - 10,000 calls a month and 100 a minute. Weekly use should be far below this.
-- Attribution is required; show “Data provided by CoinGecko” with a link.
+- Attribution is required; show “Market Data provided by CoinGecko” with a link.
 - The Demo plan is suitable for the initial personal-use implementation. Before sharing the app with others or offering it commercially, review CoinGecko's current licensing terms and move to an appropriate plan if required.
 - Batch price requests, cache results and store CoinGecko coin IDs, not only tickers.
 
@@ -119,6 +119,8 @@ Phase 1 provides a PDF preview endpoint at `POST /api/statements/preview`. The m
 Phase 2 stores normalized, account-safe snapshots in SQLite. `POST /api/statements/import` imports or updates the same report period atomically. `GET /api/snapshots` lists stored periods and `GET /api/snapshots/:id` returns a complete snapshot.
 
 Phase 3 resolves snapshot symbols through CoinGecko, stores persistent ticker-to-CoinGecko mappings and market data, and returns live USD valuation. Ambiguous matches remain unknown until manually confirmed. `PUT /api/assets/:symbol` records an approved mapping. `POST /api/pricing/snapshot/:id` refreshes or uses cached market data and excludes unpriced positions from totals.
+
+Phase 4 provides dashboard calculations at `GET /api/dashboard/:id`. It calculates asset-group and wallet allocation, largest-position concentration, HHI and top-three share, stablecoin share, statement-period change, previous-snapshot change and holding quantity changes.
 
 ## 11. Local development
 

@@ -11,6 +11,7 @@ import {
   setAssetMapping,
 } from "./coingeckoService";
 import type { AssetMapping } from "./coingeckoService";
+import { calculateDashboard } from "./dashboardService";
 
 const host = "127.0.0.1";
 const port = Number(process.env.PORT ?? 3001);
@@ -81,6 +82,89 @@ app.get("/api/snapshots/:id", (request, response) => {
     return;
   }
   response.json(snapshot);
+});
+
+app.get("/api/dashboard/:id", async (request, response) => {
+  const id = Number(request.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    response.status(400).json({ error: "Invalid snapshot ID" });
+    return;
+  }
+
+  const snapshot = getSnapshot(database, id) as
+    | {
+        id: number;
+        reportPeriod: { start: string; end: string };
+        openingValue: string;
+        periodChange: string;
+        closingValue: string;
+        holdings: Array<{
+          symbol: string;
+          wallet: string;
+          quantity: string;
+          quantityChange: string;
+          beginningUsdValue: string;
+          periodUsdChange: string;
+        }>;
+      }
+    | null;
+  if (!snapshot) {
+    response.status(404).json({ error: "Snapshot not found" });
+    return;
+  }
+
+  try {
+    const mappings: AssetMapping[] = [];
+    for (const holding of snapshot.holdings) {
+      mappings.push(await resolveAsset(database, holding.symbol));
+    }
+    const matchedIds = mappings
+      .filter((mapping) => mapping.mappingStatus === "matched" && mapping.coingeckoId)
+      .map((mapping) => mapping.coingeckoId as string);
+    const markets = await fetchMarkets(database, matchedIds);
+    const marketById = new Map(markets.map((market) => [market.id, market]));
+    const positions = snapshot.holdings.map((holding) => {
+      const mapping = mappings.find((item) => item.symbol === holding.symbol);
+      const market = mapping?.coingeckoId
+        ? marketById.get(mapping.coingeckoId)
+        : undefined;
+      const usdPrice = market?.current_price ?? null;
+      return {
+        symbol: holding.symbol,
+        wallet: holding.wallet,
+        usdValue: usdPrice === null ? null : Number(holding.quantity) * usdPrice,
+      };
+    });
+
+    const prior = (listSnapshots(database) as Array<{
+      id: number;
+      report_start: string;
+      report_end: string;
+    }>).filter((item) => item.report_end < snapshot.reportPeriod.end)[0];
+    const previousSnapshot = prior ? getSnapshot(database, prior.id) as
+      | Parameters<typeof calculateDashboard>[0]
+      | null
+      : null;
+
+    let pricesFetchedAt: string | null = null;
+    if (matchedIds.length) {
+      const placeholders = matchedIds.map(() => "?").join(",");
+      const latest = database.prepare(`
+        SELECT MAX(fetched_at) AS fetched_at
+        FROM price
+        WHERE coingecko_id IN (${placeholders})
+      `).get(...matchedIds) as { fetched_at: string | null } | undefined;
+      pricesFetchedAt = latest?.fetched_at ?? null;
+    }
+
+    response.json({
+      ...calculateDashboard(snapshot, positions, mappings, previousSnapshot),
+      pricesFetchedAt,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unable to build dashboard";
+    response.status(502).json({ error: message });
+  }
 });
 
 app.get("/api/assets", (_request, response) => {

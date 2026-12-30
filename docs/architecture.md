@@ -1,14 +1,14 @@
 # Portfolio Compass Architecture
 
 **Version:** 0.1  
-**Status:** Initial architecture; reflects the implementation after delivery phases 0–5.
+**Status:** Initial architecture; reflects the implementation after delivery phases 0–6.
 **Last updated:** 2026-12-29
 
 ## Purpose and scope
 
 Portfolio Compass is a local, read-only portfolio review application. It imports a Binance account-statement PDF, stores a normalized snapshot, resolves asset symbols to CoinGecko coin IDs, and retrieves market data for USD valuation.
 
-The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, CoinGecko pricing, dashboard calculations, and risk/stress-test presentation. AI review and decision recording remain planned work.
+The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, CoinGecko pricing, dashboard calculations, risk/stress-test presentation, AI review payload validation, and decision recording.
 
 The application does not connect to Binance, place trades, calculate cost basis or taxes, or import transaction/fee ledgers. The current Binance PDF is a period snapshot and does not provide individual fee or transaction records.
 
@@ -47,7 +47,7 @@ Loopback binding is a network exposure reduction, not an authentication boundary
 - Vite listens on `127.0.0.1:5173` in development and proxies `/api` to port 3001.
 - `DATABASE_PATH` may override the default SQLite file location.
 - `COINGECKO_API_KEY` is sent only as the `x-cg-demo-api-key` request header when configured.
-- `GEMINI_API_KEY` is reserved for the planned AI integration and is not currently used.
+- `GEMINI_API_KEY` is used only by the server for consented AI review requests; `GEMINI_MODEL` optionally selects the Gemini model.
 - Local `.env`, statement PDFs, SQLite files, and build/dependency output are excluded from Git.
 
 ## Main data flows
@@ -99,6 +99,10 @@ Current asset groups are BTC, ETH, Stablecoins, Altcoins, Wrapped, and Other. Gr
 | `PUT` | `/api/assets/:symbol` | Set or clear a mapping |
 | `POST` | `/api/pricing/snapshot/:id` | Resolve mappings and return priced snapshot positions |
 | `GET` | `/api/dashboard/:id` | Return allocation, concentration, stablecoin share, wallet allocation and period changes |
+| `GET` | `/api/reviews/snapshot/:id` | List saved reviews and decisions for a snapshot |
+| `POST` | `/api/reviews/preview/:id` | Build the anonymized summary for preview |
+| `POST` | `/api/reviews/request/:id` | Require consent, request and persist a validated Gemini review |
+| `POST` | `/api/decisions` | Persist a user's decision and rationale |
 
 Errors use an HTTP error status with a JSON `error` message when handled by these routes. A malformed or unsupported PDF is rejected rather than stored.
 

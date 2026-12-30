@@ -2,7 +2,7 @@
 
 Portfolio Compass is a local, read-only tool that turns a weekly Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
 
-> **Status:** in progress; phases 0–5 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
+> **Status:** in progress; phases 0–6 are implemented. AI output is a prompt for own research, not financial advice.
 
 ## 1. Weekly workflow
 
@@ -37,6 +37,7 @@ CoinGecko Demo API -> prices/market -> Calculator -> React dashboard
 Node.js and Express server, built-in SQLite, React, TypeScript and Vite. API keys stay on the server, which listens on `127.0.0.1` only.
 
 See [docs/architecture.md](./docs/architecture.md) for the current system components, data flows, API, persistence model, privacy boundaries, and planned evolution.
+See [docs/Gemini Integration Guide.md](./docs/Gemini%20Integration%20Guide.md) for Gemini configuration, request flow, privacy boundaries, prompt/response rules, and troubleshooting.
 
 ## 4. Data sources
 
@@ -49,7 +50,7 @@ See [docs/architecture.md](./docs/architecture.md) for the current system compon
 
 ### AI provider
 
-Start with the Gemini API free tier and a Flash or Flash-Lite model. Free-tier content can be used to improve Google's products and may be read by human reviewers.
+Start with the Gemini API free tier and a fast model such as `gemini-helium`. Free-tier content can be used to improve Google's products and may be read by human reviewers.
 
 - Send symbols, percentages and computed signals only.
 - Never send the statement, amounts, balances, account IDs, addresses or personal notes.
@@ -79,7 +80,7 @@ Start with the Gemini API free tier and a Flash or Flash-Lite model. Free-tier c
 | Unknowns | What data is missing? | Required in every review |
 | Kaizen | What enhancements can be done on the current app in order to better serve its purpose? | Provide a few enhancements as part of a brief roadmap proposal |
 
-Rules for the model: return structured JSON; use only supplied data for facts and figures; separate facts from opinions; give the argument against each suggestion; “no action” is a valid answer. The app rejects coins that are not in the holdings or candidate list.
+Rules for the model: return structured JSON; use only supplied data for facts and figures; separate facts from opinions; give the argument against each suggestion; and always provide brief, evidence-based risk, efficiency, and discovery assessments—even when no suggestions are made. Empty suggestion arrays are valid, but empty rationale assessments are rejected. The app rejects coins that are not in the holdings or candidate list.
 
 ## 7. Data model
 
@@ -124,7 +125,9 @@ Phase 4 provides dashboard calculations at `GET /api/dashboard/:id`. It calculat
 
 Phase 5 adds concentration warnings at the 50% largest-holding and top-three thresholds, market-cap/24-hour-volume and 7/30-day price-change indicators, and editable client-side stress shocks. Defaults are BTC −40%, ETH −50%, Altcoins −70%, Stablecoins 0%; Wrapped and Other use the Altcoins default. Stress results use the currently priced positions only, exclude unpriced assets, and are estimates rather than forecasts. Assumptions reset to defaults when the page is reloaded and are not persisted.
 
-## 11. Local development
+Phase 6 reviews flow previews an anonymized provider payload, requires explicit user consent, verifies that the payload has not changed, requests structured Gemini output, and validates required assessment text and symbol allowlists before saving the review. Users can also record decisions and rationale. See the [Gemini Integration Guide](./docs/Gemini%20Integration%20Guide.md) for configuration, privacy details, and troubleshooting.
+
+## 10. Local development
 
 Requirements:
 
@@ -142,6 +145,6 @@ npm run dev
 
 The React app runs through Vite and proxies `/api` requests to the Express server. The server binds only to `127.0.0.1`.
 
-## 10. Open decisions
+## 11. Open decisions
 
-- No product-scope decisions are currently open. Provider and licensing terms should be reviewed again before public sharing.
+No product-scope decisions are currently open. Provider and licensing terms should be reviewed again before public sharing.

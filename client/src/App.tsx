@@ -77,6 +77,43 @@ type Dashboard = {
   }>
 }
 
+type ReviewSuggestion = {
+  symbol: string | null
+  action: string
+  rationale: string
+  counterargument: string
+  citedSignal: string
+}
+
+type AiReview = {
+  riskAssessment: string
+  efficiencyAssessment: string
+  discoveryAssessment: string
+  risk: ReviewSuggestion[]
+  efficiency: ReviewSuggestion[]
+  discovery: Array<{ symbol: string; rationale: string; counterargument: string }>
+  unknowns: string[]
+  kaizen: string[]
+}
+
+type SavedReview = {
+  id: number
+  snapshotId: number
+  inputPayload: unknown
+  model: string
+  output: AiReview
+  createdAt: string
+}
+
+type Decision = {
+  id: number
+  snapshotId: number
+  reviewId: number | null
+  decision: string
+  rationale: string
+  createdAt: string
+}
+
 const money = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -124,6 +161,13 @@ function App() {
     Wrapped: '-70',
     Other: '-70',
   })
+  const [reviewPayload, setReviewPayload] = useState<unknown>(null)
+  const [reviewConsent, setReviewConsent] = useState(false)
+  const [review, setReview] = useState<SavedReview | null>(null)
+  const [decisions, setDecisions] = useState<Decision[]>([])
+  const [decisionText, setDecisionText] = useState('')
+  const [rationaleText, setRationaleText] = useState('')
+  const [reviewBusy, setReviewBusy] = useState(false)
 
   const stressShocks = Object.fromEntries(
     riskGroups.map((group) => [group, Number(shockInputs[group])]),
@@ -181,6 +225,20 @@ function App() {
     }
     setLoading(true)
     setError(null)
+    setReviewPayload(null)
+    setReview(null)
+    setDecisions([])
+    fetch(`/api/reviews/snapshot/${selectedId}`)
+      .then(async (response) => {
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.error ?? 'Unable to load reviews')
+        return body as { reviews: SavedReview[]; decisions: Decision[] }
+      })
+      .then((body) => {
+        setReview(body.reviews[0] ?? null)
+        setDecisions(body.decisions)
+      })
+      .catch(() => undefined)
     fetch(`/api/dashboard/${selectedId}`)
       .then(async (response) => {
         const body = await response.json()
@@ -212,6 +270,77 @@ function App() {
       setError(caught instanceof Error ? caught.message : 'Unable to import statement')
     } finally {
       setImporting(false)
+    }
+  }
+
+  async function previewReview() {
+    if (!selectedId) return
+    setReviewBusy(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/reviews/preview/${selectedId}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ stressAssumptions: stressShocks }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error ?? 'Unable to preview AI review')
+      setReviewPayload(body.payload)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to preview AI review')
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  async function requestReview() {
+    if (!selectedId) return
+    setReviewBusy(true)
+    setError(null)
+    try {
+      const response = await fetch(`/api/reviews/request/${selectedId}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          consent: reviewConsent,
+          stressAssumptions: stressShocks,
+          payload: reviewPayload,
+        }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error ?? 'Unable to request AI review')
+      setReview(body as SavedReview)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to request AI review')
+    } finally {
+      setReviewBusy(false)
+    }
+  }
+
+  async function saveDecision() {
+    if (!selectedId || !decisionText.trim() || !rationaleText.trim()) return
+    setReviewBusy(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/decisions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          snapshotId: selectedId,
+          reviewId: review?.id ?? null,
+          decision: decisionText,
+          rationale: rationaleText,
+        }),
+      })
+      const body = await response.json()
+      if (!response.ok) throw new Error(body.error ?? 'Unable to save decision')
+      setDecisions((current) => [body as Decision, ...current])
+      setDecisionText('')
+      setRationaleText('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to save decision')
+    } finally {
+      setReviewBusy(false)
     }
   }
 
@@ -456,6 +585,118 @@ function App() {
                   </tbody>
                 </table>
               </div>
+            </article>
+          </section>
+
+          <section className="review-section">
+            <h2>AI review and decision</h2>
+            <article className="card">
+              <p className="muted">
+                Gemini receives only symbols, percentages and computed signals. The preview below is the exact provider summary payload.
+                Gemini free-tier content may be used by Google for product improvement and human review.
+              </p>
+              <div className="review-actions">
+                <button type="button" onClick={() => void previewReview()} disabled={reviewBusy}>
+                  Preview provider payload
+                </button>
+                <label className="consent-label">
+                  <input
+                    type="checkbox"
+                    checked={reviewConsent}
+                    onChange={(event) => setReviewConsent(event.target.checked)}
+                  />
+                  I consent to sending this anonymized summary to Gemini
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void requestReview()}
+                  disabled={reviewBusy || reviewPayload === null || !reviewConsent}
+                >
+                  Request AI review
+                </button>
+              </div>
+              {reviewPayload !== null && (
+                <pre className="payload-preview">
+                  {String(JSON.stringify(reviewPayload, null, 2))}
+                </pre>
+              )}
+              {review && (
+                <div className="review-output">
+                  <h3>Structured review</h3>
+                  <small>Model: {review.model}</small>
+                  {(['risk', 'efficiency'] as const).map((section) => (
+                    <div key={section}>
+                      <h4>{section === 'risk' ? 'Risk' : 'Efficiency'}</h4>
+                      <p>{review.output[`${section}Assessment`]}</p>
+                      {review.output[section].length === 0 ? (
+                        <p className="muted">No action suggested.</p>
+                      ) : review.output[section].map((item, index) => (
+                        <div className="review-item" key={`${section}-${index}`}>
+                          <strong>{item.symbol ?? 'Portfolio'} — {item.action}</strong>
+                          <p>{item.rationale}</p>
+                          <p><b>Argument against:</b> {item.counterargument}</p>
+                          {item.citedSignal && <small>Cited signal: {item.citedSignal}</small>}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <h4>Discovery</h4>
+                  <p>{review.output.discoveryAssessment}</p>
+                  {review.output.discovery.length === 0 ? (
+                    <p className="muted">No discovery candidates suggested.</p>
+                  ) : review.output.discovery.map((item, index) => (
+                    <div className="review-item" key={`discovery-${index}`}>
+                      <strong>{item.symbol}</strong>
+                      <p>{item.rationale}</p>
+                      <p><b>Argument against:</b> {item.counterargument}</p>
+                    </div>
+                  ))}
+                  <h4>Unknowns</h4>
+                  <ul>{review.output.unknowns.map((item) => <li key={item}>{item}</li>)}</ul>
+                  <h4>Kaizen roadmap</h4>
+                  <ul>{review.output.kaizen.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              )}
+            </article>
+
+            <article className="card decision-card">
+              <h3>Record decision</h3>
+              <label>
+                Decision
+                <input
+                  value={decisionText}
+                  onChange={(event) => setDecisionText(event.target.value)}
+                  placeholder="Hold, reduce, research, no action..."
+                />
+              </label>
+              <label>
+                Rationale
+                <textarea
+                  value={rationaleText}
+                  onChange={(event) => setRationaleText(event.target.value)}
+                  placeholder="What did you decide and why?"
+                  rows={4}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void saveDecision()}
+                disabled={reviewBusy || !decisionText.trim() || !rationaleText.trim()}
+              >
+                Save decision
+              </button>
+              {decisions.length > 0 && (
+                <div className="decision-history">
+                  <h4>Decision history</h4>
+                  {decisions.map((item) => (
+                    <div className="review-item" key={item.id}>
+                      <strong>{item.decision}</strong>
+                      <p>{item.rationale}</p>
+                      <small>{timestamp.format(new Date(item.createdAt))}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
             </article>
           </section>
         </>

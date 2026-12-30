@@ -258,6 +258,106 @@ dd {
   text-align: center;
 }
 
+.review-section {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.review-section > h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.review-actions button,
+.decision-card button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  padding: 9px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.review-actions button:disabled,
+.decision-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.consent-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.payload-preview {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  padding: 12px;
+  font-size: 12px;
+}
+
+.review-output h3,
+.decision-card h3,
+.decision-history h4 {
+  color: var(--text-h);
+  margin-bottom: 8px;
+}
+
+.review-item {
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+
+.review-item p {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.decision-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.decision-card label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.decision-card input,
+.decision-card textarea {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  padding: 8px;
+  font: inherit;
+}
+
+@media (max-width: 800px) {
+  .review-section {
+    grid-template-columns: 1fr;
+  }
+}
+
 footer {
   margin-top: 32px;
   text-align: center;

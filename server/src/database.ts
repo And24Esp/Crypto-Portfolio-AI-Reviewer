@@ -111,6 +111,32 @@ function createSchema(database: Database): void {
       usd_change_30d TEXT,
       fetched_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS review (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      snapshot_id INTEGER NOT NULL,
+      input_payload TEXT NOT NULL,
+      model TEXT NOT NULL,
+      output_payload TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(snapshot_id) REFERENCES snapshot(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS decision (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      snapshot_id INTEGER NOT NULL,
+      review_id INTEGER,
+      decision TEXT NOT NULL,
+      rationale TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(snapshot_id) REFERENCES snapshot(id) ON DELETE CASCADE,
+      FOREIGN KEY(review_id) REFERENCES review(id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_review_snapshot
+      ON review(snapshot_id);
+    CREATE INDEX IF NOT EXISTS idx_decision_snapshot
+      ON decision(snapshot_id);
   `);
 
   const holdingColumns = database

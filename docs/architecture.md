@@ -1,14 +1,14 @@
 # Portfolio Compass Architecture
 
 **Version:** 0.1  
-**Status:** Initial architecture; reflects the implementation after delivery phases 0–4.  
+**Status:** Initial architecture; reflects the implementation after delivery phases 0–5.
 **Last updated:** 2026-12-29
 
 ## Purpose and scope
 
 Portfolio Compass is a local, read-only portfolio review application. It imports a Binance account-statement PDF, stores a normalized snapshot, resolves asset symbols to CoinGecko coin IDs, and retrieves market data for USD valuation.
 
-The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, and CoinGecko pricing. Dashboard calculations and presentation, risk and stress testing, AI review, and decision recording remain planned work.
+The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, CoinGecko pricing, dashboard calculations, and risk/stress-test presentation. AI review and decision recording remain planned work.
 
 The application does not connect to Binance, place trades, calculate cost basis or taxes, or import transaction/fee ledgers. The current Binance PDF is a period snapshot and does not provide individual fee or transaction records.
 
@@ -32,7 +32,7 @@ Loopback binding is a network exposure reduction, not an authentication boundary
 
 | Component | Responsibility | Implementation |
 | --- | --- | --- |
-| React client | Application shell and future portfolio UI | React, TypeScript, Vite |
+| React client | Statement import, snapshot selection, dashboard and editable stress-test assumptions | React, TypeScript, Vite |
 | Express API | Health, statement preview/import, snapshots, asset mappings, pricing | Node.js, Express, TypeScript |
 | Statement parser | Extracts supported period totals, wallet balances, and consolidated holdings | `pdf-parse`; uploaded PDF held in memory |
 | Snapshot repository | Validates holding rows and atomically creates or replaces a period snapshot | `better-sqlite3` |
@@ -77,6 +77,12 @@ Only normalized statement data is persisted; the source PDF and personal identif
 4. Matched CoinGecko IDs are requested in batches of up to 250 from `/coins/markets`, with USD prices, market capitalization, volume, and price-change fields.
 5. Results are cached in SQLite for 15 minutes. Prices are joined to quantities in the API response to calculate estimated USD position values and the priced subtotal.
 6. Unknown or unpriced positions remain in the response and are excluded from the total with a warning.
+
+### Risk signals and stress testing
+
+The dashboard response includes concentration warnings when the largest holding or top three holdings exceed 50% of priced portfolio value. Per-asset market capitalization, 24-hour volume, volume-to-market-cap ratio, and 7/30-day CoinGecko changes are displayed as indicators; missing provider values are shown as unavailable, not zero.
+
+Stress testing applies editable percentage shocks by asset group to current priced position values. Defaults are BTC −40%, ETH −50%, Altcoins −70%, and Stablecoins 0%; Wrapped and Other use the Altcoins default. Shocks are constrained to −100% through +100%. Unpriced holdings are excluded, the estimate is not a forecast, and assumption edits exist only in client state until page reload.
 
 Current asset groups are BTC, ETH, Stablecoins, Altcoins, Wrapped, and Other. Group inference is currently a small code-level classification and is not yet editable through the API.
 
@@ -213,9 +219,7 @@ erDiagram
 
 ## Current limitations and planned evolution
 
-1. **Phase 4 — Dashboard and comparisons:** display snapshots and distinguish CoinGecko market-price changes from portfolio changes between statement periods.
-2. **Phase 5 — Risk and stress testing:** implement and test allocation, concentration, stablecoin share, liquidity indicators, and editable stress assumptions.
-3. **Phase 6 — AI review and decisions:** define a versioned JSON schema, preview the exact anonymized payload, validate model output and symbol allowlists, and persist reviews/decisions. Provider consent and privacy disclosure must be explicit.
-4. **Phase 7 — Sharing and packaging:** review CoinGecko and AI-provider terms, setup and secrets guidance, and privacy/security expectations before offering the application to others.
+1. **Phase 6 — AI review and decisions:** define a versioned JSON schema, preview the exact anonymized payload, validate model output and symbol allowlists, and persist reviews/decisions. Provider consent and privacy disclosure must be explicit.
+2. **Phase 7 — Sharing and packaging:** review CoinGecko and AI-provider terms, setup and secrets guidance, and privacy/security expectations before offering the application to others.
 
 Before public or multi-user deployment, the loopback-only, no-auth design must be replaced with an explicitly designed deployment and access-control model. CoinGecko Demo licensing is also not assumed to permit public or commercial use.

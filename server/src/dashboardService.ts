@@ -20,6 +20,22 @@ export type DashboardPosition = {
   symbol: string;
   wallet: string;
   usdValue: number | null;
+  marketCap: number | null;
+  usd24hVolume: number | null;
+  usdChange7d: number | null;
+  usdChange30d: number | null;
+};
+
+export type RiskAssetGroup = AssetMapping["assetGroup"];
+export type StressAssumptions = Record<RiskAssetGroup, number>;
+
+export const defaultStressAssumptions: StressAssumptions = {
+  BTC: -40,
+  ETH: -50,
+  Stablecoins: 0,
+  Altcoins: -70,
+  Wrapped: -70,
+  Other: -70,
 };
 
 export type Allocation = {
@@ -109,6 +125,35 @@ export function calculateDashboard(
     })
     .reduce((total, position) => total + position.usdValue, 0);
 
+  const riskPositions = positions.map((position) => {
+    const mapping = mappings.find((item) => item.symbol === position.symbol);
+    return {
+      symbol: position.symbol,
+      assetGroup: mapping?.assetGroup ?? "Other",
+      usdValue: position.usdValue,
+      marketCap: position.marketCap,
+      usd24hVolume: position.usd24hVolume,
+      usdChange7d: position.usdChange7d,
+      usdChange30d: position.usdChange30d,
+    };
+  });
+  const stressTest = calculateStressTest(riskPositions, defaultStressAssumptions);
+  const warnings: string[] = [];
+  if (largest && percentage(largest.usdValue, totalUsdValue) > 50) {
+    warnings.push("Largest holding exceeds 50% of priced portfolio value");
+  }
+  if (topThreeShare > 50) {
+    warnings.push("Top three holdings exceed 50% of priced portfolio value");
+  }
+  const unpricedPositionCount = positions.filter(
+    (position) => position.usdValue === null,
+  ).length;
+  if (unpricedPositionCount > 0) {
+    warnings.push(
+      `${unpricedPositionCount} unpriced holding${unpricedPositionCount === 1 ? "" : "s"} excluded from risk calculations`,
+    );
+  }
+
   const openingValue = safeNumber(snapshot.openingValue);
   const closingValue = safeNumber(snapshot.closingValue);
   const statementChange = closingValue - openingValue;
@@ -168,6 +213,51 @@ export function calculateDashboard(
       topThreeShare,
     },
     stablecoinShare: percentage(stablecoinValue, totalUsdValue),
+    risk: {
+      warnings,
+      pricedPositionCount: pricedPositions.length,
+      unpricedPositionCount,
+      positions: riskPositions,
+      stressTest,
+    },
     holdingChanges,
+  };
+}
+
+export function calculateStressTest(
+  positions: Array<{
+    assetGroup: RiskAssetGroup;
+    usdValue: number | null;
+  }>,
+  assumptions: StressAssumptions,
+) {
+  for (const [group, shock] of Object.entries(assumptions)) {
+    if (!Number.isFinite(shock) || shock < -100 || shock > 100) {
+      throw new RangeError(`Stress shock for ${group} must be between -100 and 100`);
+    }
+  }
+
+  const pricedPositions = positions.filter(
+    (position): position is typeof position & { usdValue: number } =>
+      position.usdValue !== null && Number.isFinite(position.usdValue),
+  );
+  const currentValue = pricedPositions.reduce(
+    (total, position) => total + position.usdValue,
+    0,
+  );
+  const stressedValue = pricedPositions.reduce(
+    (total, position) =>
+      total + position.usdValue * (1 + assumptions[position.assetGroup] / 100),
+    0,
+  );
+  const impactUsd = stressedValue - currentValue;
+
+  return {
+    currentValue,
+    stressedValue,
+    impactUsd,
+    impactPercentage: percentage(impactUsd, currentValue),
+    assumptions,
+    unpricedPositionCount: positions.length - pricedPositions.length,
   };
 }

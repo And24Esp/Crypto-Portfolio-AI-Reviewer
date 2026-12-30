@@ -133,6 +133,10 @@ app.get("/api/dashboard/:id", async (request, response) => {
         symbol: holding.symbol,
         wallet: holding.wallet,
         usdValue: usdPrice === null ? null : Number(holding.quantity) * usdPrice,
+        marketCap: market?.market_cap ?? null,
+        usd24hVolume: market?.total_volume ?? null,
+        usdChange7d: market?.price_change_percentage_7d_in_currency ?? null,
+        usdChange30d: market?.price_change_percentage_30d_in_currency ?? null,
       };
     });
 

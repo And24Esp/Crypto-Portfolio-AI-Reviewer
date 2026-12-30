@@ -19,6 +19,8 @@ type Allocation = {
   percentage: number
 }
 
+type RiskGroup = 'BTC' | 'ETH' | 'Stablecoins' | 'Altcoins' | 'Wrapped' | 'Other'
+
 type Dashboard = {
   snapshotId: number
   pricesFetchedAt: string | null
@@ -43,6 +45,28 @@ type Dashboard = {
     topThreeShare: number
   }
   stablecoinShare: number
+  risk: {
+    warnings: string[]
+    pricedPositionCount: number
+    unpricedPositionCount: number
+    positions: Array<{
+      symbol: string
+      assetGroup: RiskGroup
+      usdValue: number | null
+      marketCap: number | null
+      usd24hVolume: number | null
+      usdChange7d: number | null
+      usdChange30d: number | null
+    }>
+    stressTest: {
+      currentValue: number
+      stressedValue: number
+      impactUsd: number
+      impactPercentage: number
+      assumptions: Record<RiskGroup, number>
+      unpricedPositionCount: number
+    }
+  }
   holdingChanges: Array<{
     symbol: string
     previousQuantity: string | null
@@ -68,6 +92,23 @@ const timestamp = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+const riskGroups: RiskGroup[] = [
+  'BTC',
+  'ETH',
+  'Altcoins',
+  'Stablecoins',
+  'Wrapped',
+  'Other',
+]
+
+function formatOptionalMoney(value: number | null) {
+  return value === null ? '—' : money.format(value)
+}
+
+function formatOptionalPercent(value: number | null) {
+  return value === null ? '—' : `${percent.format(value)}%`
+}
+
 function App() {
   const [snapshots, setSnapshots] = useState<SnapshotListItem[]>([])
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -75,6 +116,45 @@ function App() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [shockInputs, setShockInputs] = useState<Record<RiskGroup, string>>({
+    BTC: '-40',
+    ETH: '-50',
+    Altcoins: '-70',
+    Stablecoins: '0',
+    Wrapped: '-70',
+    Other: '-70',
+  })
+
+  const stressShocks = Object.fromEntries(
+    riskGroups.map((group) => [group, Number(shockInputs[group])]),
+  ) as Record<RiskGroup, number>
+  const stressValid = riskGroups.every((group) => (
+    shockInputs[group].trim() !== ''
+    && Number.isFinite(stressShocks[group])
+    && stressShocks[group] >= -100
+    && stressShocks[group] <= 100
+  ))
+  const stressCurrentValue = dashboard?.risk.positions.reduce(
+    (sum, position) => sum + (position.usdValue ?? 0),
+    0,
+  ) ?? 0
+  const stressValue = stressValid && dashboard
+    ? dashboard.risk.positions.reduce((sum, position) => {
+        if (position.usdValue === null) return sum
+        return sum + position.usdValue * (1 + stressShocks[position.assetGroup] / 100)
+      }, 0)
+    : null
+  const stressImpact = stressValue === null ? null : stressValue - stressCurrentValue
+
+  useEffect(() => {
+    if (!dashboard) return
+    setShockInputs(Object.fromEntries(
+      riskGroups.map((group) => [
+        group,
+        String(dashboard.risk.stressTest.assumptions[group]),
+      ]),
+    ) as Record<RiskGroup, string>)
+  }, [dashboard])
 
   async function loadSnapshots(preferredId?: number) {
     const response = await fetch('/api/snapshots')
@@ -229,6 +309,100 @@ function App() {
               <h2>Wallet allocation</h2>
               <AllocationTable rows={dashboard.walletAllocation} />
             </article>
+          </section>
+
+          <section className="risk-section">
+            <h2>Risk signals and stress test</h2>
+            {dashboard.risk.warnings.length > 0 ? (
+              <ul className="risk-warnings">
+                {dashboard.risk.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+              </ul>
+            ) : (
+              <p className="risk-clear">No concentration threshold warnings.</p>
+            )}
+            <div className="dashboard-grid">
+              <article className="card">
+                <h2>Stress assumptions</h2>
+                <p className="muted">
+                  Adjust price shocks by asset group. Values range from -100% to +100%.
+                </p>
+                <div className="shock-list">
+                  {riskGroups.map((group) => (
+                    <label key={group}>
+                      <span>{group}</span>
+                      <span className="shock-input">
+                        <input
+                          aria-label={`${group} stress shock percentage`}
+                          type="number"
+                          min="-100"
+                          max="100"
+                          step="1"
+                          value={shockInputs[group]}
+                          onChange={(event) => setShockInputs((current) => ({
+                            ...current,
+                            [group]: event.target.value,
+                          }))}
+                        />
+                        %
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className="stress-result" aria-live="polite">
+                  {stressImpact === null ? (
+                    <p className="negative">Enter valid shocks between -100% and +100%.</p>
+                  ) : (
+                    <>
+                      <span>Estimated stressed value</span>
+                      <strong>{money.format(stressValue ?? 0)}</strong>
+                      <span className={stressImpact <= 0 ? 'negative' : 'positive'}>
+                        Scenario impact: {money.format(stressImpact)}
+                        {' '}({percent.format(stressCurrentValue > 0
+                          ? stressImpact / stressCurrentValue * 100
+                          : 0)}%)
+                      </span>
+                      <small>
+                        {dashboard.risk.unpricedPositionCount} unpriced holding(s) excluded
+                      </small>
+                    </>
+                  )}
+                </div>
+              </article>
+              <article className="card table-card">
+                <h2>Liquidity and recent price changes</h2>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Asset</th>
+                        <th>Market cap</th>
+                        <th>24h volume</th>
+                        <th>Volume / cap</th>
+                        <th>7d</th>
+                        <th>30d</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dashboard.risk.positions.map((position) => (
+                        <tr key={position.symbol}>
+                          <td>{position.symbol}</td>
+                          <td>{formatOptionalMoney(position.marketCap)}</td>
+                          <td>{formatOptionalMoney(position.usd24hVolume)}</td>
+                          <td>
+                            {position.marketCap && position.marketCap > 0
+                              && position.usd24hVolume !== null
+                              ? `${percent.format(position.usd24hVolume / position.marketCap * 100)}%`
+                              : '—'}
+                          </td>
+                          <td>{formatOptionalPercent(position.usdChange7d)}</td>
+                          <td>{formatOptionalPercent(position.usdChange30d)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            </div>
           </section>
 
           <section className="dashboard-grid">

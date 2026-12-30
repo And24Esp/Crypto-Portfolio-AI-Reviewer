@@ -2,7 +2,7 @@
 
 Portfolio Compass is a local, read-only tool that turns a weekly Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
 
-> **Status:** in progress; phases 0–4 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
+> **Status:** in progress; phases 0–5 are implemented. The name is a placeholder. AI output is a prompt for own research, not financial advice.
 
 ## 1. Weekly workflow
 
@@ -66,7 +66,7 @@ Start with the Gemini API free tier and a Flash or Flash-Lite model. Free-tier c
 - Stablecoin share.
 - Liquidity signals: market cap and 24-hour volume.
 - Recent price change (7 and 30 days).
-- Stress test with editable shocks; default BTC −40%, ETH −50%, altcoins −70%, stablecoins 0%.
+- Stress test with editable shocks; defaults are BTC −40%, ETH −50%, altcoins −70%, stablecoins 0%. Wrapped and Other use the altcoin default.
 - Unpriced assets are listed as unknown and excluded from totals, with a warning.
 
 ## 6. AI review
@@ -98,7 +98,7 @@ One snapshot represents one Binance statement period. Re-importing the same peri
 | 2 | Import and snapshots | Re-importing updates the same statement period without duplicate holdings or transactions; bad rows are reported |
 | 3 | Asset resolution and pricing | CoinGecko IDs are resolved or marked unknown; cached and batched requests are used; totals match a hand check |
 | 4 | Dashboard and week-over-week changes | Allocation, concentration, stablecoin share and portfolio-period changes are correct |
-| 5 | Risk signals and stress tests | Calculations have tests, including unpriced and zero-value assets |
+| 5 | Risk signals and stress tests | Concentration warnings, liquidity/price-change metrics and editable shock calculations handle unpriced and zero-value assets |
 | 6 | AI review and decisions | Preview exactly matches the provider payload; structured output and symbol allowlists are enforced |
 | 7 | Sharing and packaging checks | Public setup, secret handling, provider disclosures and licensing checks are complete |
 
@@ -121,6 +121,8 @@ Phase 2 stores normalized, account-safe snapshots in SQLite. `POST /api/statemen
 Phase 3 resolves snapshot symbols through CoinGecko, stores persistent ticker-to-CoinGecko mappings and market data, and returns live USD valuation. Ambiguous matches remain unknown until manually confirmed. `PUT /api/assets/:symbol` records an approved mapping. `POST /api/pricing/snapshot/:id` refreshes or uses cached market data and excludes unpriced positions from totals.
 
 Phase 4 provides dashboard calculations at `GET /api/dashboard/:id`. It calculates asset-group and wallet allocation, largest-position concentration, HHI and top-three share, stablecoin share, statement-period change, previous-snapshot change and holding quantity changes.
+
+Phase 5 adds concentration warnings at the 50% largest-holding and top-three thresholds, market-cap/24-hour-volume and 7/30-day price-change indicators, and editable client-side stress shocks. Defaults are BTC −40%, ETH −50%, Altcoins −70%, Stablecoins 0%; Wrapped and Other use the Altcoins default. Stress results use the currently priced positions only, exclude unpriced assets, and are estimates rather than forecasts. Assumptions reset to defaults when the page is reloaded and are not persisted.
 
 ## 11. Local development
 

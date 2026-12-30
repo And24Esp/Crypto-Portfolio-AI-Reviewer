@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateDashboard, type DashboardSnapshot } from "../src/dashboardService";
+import {
+  calculateDashboard,
+  calculateStressTest,
+  defaultStressAssumptions,
+  type DashboardSnapshot,
+} from "../src/dashboardService";
 import type { AssetMapping } from "../src/coingeckoService";
 
 const mappings: AssetMapping[] = [
@@ -46,12 +51,24 @@ const snapshot: DashboardSnapshot = {
   ],
 };
 
+function position(symbol: string, wallet: string, usdValue: number | null) {
+  return {
+    symbol,
+    wallet,
+    usdValue,
+    marketCap: 1_000_000,
+    usd24hVolume: 50_000,
+    usdChange7d: -2,
+    usdChange30d: 4,
+  };
+}
+
 test("calculates allocation concentration stablecoin and statement changes", () => {
   const dashboard = calculateDashboard(
     snapshot,
     [
-      { symbol: "BTC", wallet: "Earn", usdValue: 100 },
-      { symbol: "USDT", wallet: "Spot & Margin", usdValue: 25 },
+      position("BTC", "Earn", 100),
+      position("USDT", "Spot & Margin", 25),
     ],
     mappings,
   );
@@ -66,6 +83,15 @@ test("calculates allocation concentration stablecoin and statement changes", () 
   assert.equal(dashboard.concentration.topThreeShare, 100);
   assert.equal(dashboard.statementValue.change, 25);
   assert.equal(dashboard.statementValue.changePercentage, 25);
+  assert.deepEqual(dashboard.risk.warnings, [
+    "Largest holding exceeds 50% of priced portfolio value",
+    "Top three holdings exceed 50% of priced portfolio value",
+  ]);
+  assert.equal(dashboard.risk.positions[0].marketCap, 1_000_000);
+  assert.equal(dashboard.risk.positions[0].usdChange7d, -2);
+  assert.equal(dashboard.risk.stressTest.currentValue, 125);
+  assert.equal(dashboard.risk.stressTest.stressedValue, 85);
+  assert.equal(dashboard.risk.stressTest.impactUsd, -40);
 });
 
 test("calculates prior snapshot and holding changes", () => {
@@ -91,8 +117,8 @@ test("calculates prior snapshot and holding changes", () => {
   const dashboard = calculateDashboard(
     snapshot,
     [
-      { symbol: "BTC", wallet: "Earn", usdValue: 100 },
-      { symbol: "USDT", wallet: "Spot & Margin", usdValue: 25 },
+      position("BTC", "Earn", 100),
+      position("USDT", "Spot & Margin", 25),
     ],
     mappings,
     previous,
@@ -121,8 +147,8 @@ test("handles zero-value and unpriced positions without division errors", () => 
       closingValue: "0",
     },
     [
-      { symbol: "BTC", wallet: "Earn", usdValue: null },
-      { symbol: "USDT", wallet: "Spot & Margin", usdValue: 0 },
+      position("BTC", "Earn", null),
+      position("USDT", "Spot & Margin", 0),
     ],
     mappings,
   );
@@ -132,4 +158,36 @@ test("handles zero-value and unpriced positions without division errors", () => 
   assert.equal(dashboard.concentration.topThreeShare, 0);
   assert.equal(dashboard.stablecoinShare, 0);
   assert.equal(dashboard.statementValue.changePercentage, 0);
+  assert.equal(dashboard.risk.stressTest.currentValue, 0);
+  assert.equal(dashboard.risk.stressTest.stressedValue, 0);
+  assert.equal(dashboard.risk.unpricedPositionCount, 1);
+  assert.equal(dashboard.risk.warnings.length, 1);
+});
+
+test("applies editable group shocks and excludes unpriced positions", () => {
+  const assumptions = { ...defaultStressAssumptions, BTC: -25, Stablecoins: -5 };
+  const stress = calculateStressTest(
+    [
+      { assetGroup: "BTC", usdValue: 200 },
+      { assetGroup: "Stablecoins", usdValue: 100 },
+      { assetGroup: "Altcoins", usdValue: null },
+    ],
+    assumptions,
+  );
+
+  assert.equal(stress.currentValue, 300);
+  assert.equal(stress.stressedValue, 245);
+  assert.equal(stress.impactUsd, -55);
+  assert.equal(stress.impactPercentage, -18.333333333333332);
+  assert.equal(stress.unpricedPositionCount, 1);
+});
+
+test("rejects stress shocks outside the supported range", () => {
+  assert.throws(
+    () => calculateStressTest(
+      [{ assetGroup: "BTC", usdValue: 1 }],
+      { ...defaultStressAssumptions, BTC: -101 },
+    ),
+    /must be between -100 and 100/,
+  );
 });

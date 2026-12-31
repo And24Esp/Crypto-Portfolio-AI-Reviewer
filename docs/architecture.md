@@ -1,12 +1,12 @@
-# Portfolio Compass Architecture
+# Crypto Portfolio AI Reviewer Architecture
 
 **Version:** 0.1  
-**Status:** Initial architecture; reflects the implementation after delivery phases 0–6.
-**Last updated:** 2026-12-29
+**Status:** Local proof of concept; reflects the implementation after delivery phases 0–6.
+**Last updated:** 2026-12-30
 
 ## Purpose and scope
 
-Portfolio Compass is a local, read-only portfolio review application. It imports a Binance account-statement PDF, stores a normalized snapshot, resolves asset symbols to CoinGecko coin IDs, and retrieves market data for USD valuation.
+Crypto Portfolio AI Reviewer is a local, read-only portfolio review application. It imports a Binance account-statement PDF, stores a normalized snapshot, resolves asset symbols to CoinGecko coin IDs, and retrieves market data for USD valuation.
 
 The current implementation covers the local application skeleton, privacy-safe PDF parsing, SQLite snapshot imports, asset mapping, CoinGecko pricing, dashboard calculations, risk/stress-test presentation, AI review payload validation, and decision recording.
 
@@ -21,7 +21,7 @@ flowchart LR
     Server -->|parse in memory| Parser[Binance PDF parser]
     Server -->|read and write| DB[(Local SQLite database)]
     Server -->|search and market data| CG[CoinGecko Demo API]
-    Server -->|future, privacy-reviewed payload| AI[AI provider - planned]
+    Server -->|consented, previewed summary| AI[Gemini API]
 ```
 
 The server and Vite development server bind to loopback only. In development, Vite proxies `/api` requests to the Express server. The server owns API credentials and database access; credentials are not exposed to the browser.
@@ -32,12 +32,12 @@ Loopback binding is a network exposure reduction, not an authentication boundary
 
 | Component | Responsibility | Implementation |
 | --- | --- | --- |
-| React client | Statement import, snapshot selection, dashboard and editable stress-test assumptions | React, TypeScript, Vite |
-| Express API | Health, statement preview/import, snapshots, asset mappings, pricing | Node.js, Express, TypeScript |
+| React client | Statement import, snapshot selection, dashboard, stress-test assumptions, AI review and decision notes | React, TypeScript, Vite |
+| Express API | Health, statement preview/import, snapshots, asset mappings, pricing, AI review and decisions | Node.js, Express, TypeScript |
 | Statement parser | Extracts supported period totals, wallet balances, and consolidated holdings | `pdf-parse`; uploaded PDF held in memory |
 | Snapshot repository | Validates holding rows and atomically creates or replaces a period snapshot | `better-sqlite3` |
 | CoinGecko service | Resolves symbols, stores user-confirmed mappings, fetches and caches market data | CoinGecko Demo API |
-| SQLite | Local durable store for snapshots, holdings, mappings, prices, and import history | `data/portfolio-compass.sqlite` by default |
+| SQLite | Local durable store for snapshots, holdings, mappings, prices, reviews, decisions, and import history | Existing `data/portfolio-compass.sqlite` path retained to preserve local PoC data |
 
 ## Runtime and configuration
 
@@ -85,6 +85,10 @@ The dashboard response includes concentration warnings when the largest holding 
 Stress testing applies editable percentage shocks by asset group to current priced position values. Defaults are BTC −40%, ETH −50%, Altcoins −70%, and Stablecoins 0%; Wrapped and Other use the Altcoins default. Shocks are constrained to −100% through +100%. Unpriced holdings are excluded, the estimate is not a forecast, and assumption edits exist only in client state until page reload.
 
 Current asset groups are BTC, ETH, Stablecoins, Altcoins, Wrapped, and Other. Group inference is currently a small code-level classification and is not yet editable through the API.
+
+### AI review and decisions
+
+The client requests an anonymized summary preview through `POST /api/reviews/preview/:id`. After explicit consent, `POST /api/reviews/request/:id` rebuilds the summary, verifies it matches the preview, sends it to Gemini, validates structured output and symbol allowlists, and persists the review. Decisions and rationales are stored separately through `POST /api/decisions`. See the [Gemini Integration Guide](./Gemini%20Integration%20Guide.md).
 
 ## API surface
 
@@ -216,14 +220,13 @@ erDiagram
 - The parser's normalized contract does not include account ID, email, entity name, or other personal identifiers.
 - The database and credentials remain local and are ignored by Git.
 - CoinGecko search requests contain unresolved asset symbols and market requests contain resolved coin IDs. Neither request contains the statement PDF, account identifiers, or wallet balances.
-- The current pricing request is initiated for a locally selected snapshot. AI/provider transmission has not been implemented.
+- CoinGecko requests contain unresolved ticker symbols or matched coin IDs. Gemini receives a separate previewed summary only after explicit user consent.
 - The server is loopback-only but has no authentication. Any process able to access the local service can call its endpoints.
 - Provider availability, rate limits, API errors, and unpriced assets can prevent or limit valuation. The app must retain unknown status rather than inventing a price.
 - Manually supplied CoinGecko IDs are currently persisted without a provider-side verification request; users must confirm that a mapping identifies the intended asset.
 
-## Current limitations and planned evolution
+## Local PoC boundaries
 
-1. **Phase 6 — AI review and decisions:** define a versioned JSON schema, preview the exact anonymized payload, validate model output and symbol allowlists, and persist reviews/decisions. Provider consent and privacy disclosure must be explicit.
-2. **Phase 7 — Sharing and packaging:** review CoinGecko and AI-provider terms, setup and secrets guidance, and privacy/security expectations before offering the application to others.
+Delivery phases 0–6 are implemented. Phase 7 has been removed; public sharing and packaging are not part of this local PoC. The server and Vite development server bind to loopback, but the server has no authentication. Any process able to access the local service can call its endpoints, so this is a single-user local tool, not a hardened service.
 
-Before public or multi-user deployment, the loopback-only, no-auth design must be replaced with an explicitly designed deployment and access-control model. CoinGecko Demo licensing is also not assumed to permit public or commercial use.
+The existing `portfolio-compass.sqlite` default database filename is retained intentionally so an existing local database remains in use. Before changing the database path, preserve or migrate the local database and its SQLite WAL files. Review current CoinGecko and Gemini terms, API limits, licensing, privacy, and access control before expanding beyond local use.

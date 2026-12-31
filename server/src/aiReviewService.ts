@@ -24,7 +24,7 @@ export type AiReview = {
 };
 
 export type ReviewPayload = {
-  schemaVersion: "portfolio-compass-review/v1";
+  schemaVersion: "crypto-portfolio-ai-reviewer/v1";
   periodChangePercentage: number;
   concentration: {
     largestHoldingSharePercentage: number | null;
@@ -80,7 +80,7 @@ export function buildReviewPayload(
     0,
   );
   return {
-    schemaVersion: "portfolio-compass-review/v1",
+    schemaVersion: "crypto-portfolio-ai-reviewer/v1",
     periodChangePercentage: dashboard.periodChange?.percentage ?? 0,
     concentration: {
       largestHoldingSharePercentage: dashboard.concentration.largestHolding?.percentage ?? null,

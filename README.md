@@ -1,8 +1,8 @@
-# Portfolio Compass — Weekly Crypto Portfolio Review
+# Crypto Portfolio AI Reviewer — Local Proof of Concept
 
-Portfolio Compass is a local, read-only tool that turns a weekly Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
+Crypto Portfolio AI Reviewer is a local, read-only proof of concept that turns a Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
 
-> **Status:** in progress; phases 0–6 are implemented. AI output is a prompt for own research, not financial advice.
+> **Status:** local PoC complete; delivery phases 0–6 are implemented. AI output is a prompt for your own research, not financial advice.
 
 ## 1. Weekly workflow
 
@@ -36,7 +36,8 @@ CoinGecko Demo API -> prices/market -> Calculator -> React dashboard
 
 Node.js and Express server, built-in SQLite, React, TypeScript and Vite. API keys stay on the server, which listens on `127.0.0.1` only.
 
-See [docs/architecture.md](./docs/architecture.md) for the current system components, data flows, API, persistence model, privacy boundaries, and planned evolution.
+See [docs/architecture.md](./docs/architecture.md) for the system components, data flows, API, persistence model, and local PoC boundaries.
+See [docs/CoinGecko Integration Guide.md](./docs/CoinGecko%20Integration%20Guide.md) for CoinGecko configuration, ticker resolution, pricing/cache behavior, privacy, and troubleshooting.
 See [docs/Gemini Integration Guide.md](./docs/Gemini%20Integration%20Guide.md) for Gemini configuration, request flow, privacy boundaries, prompt/response rules, and troubleshooting.
 
 ## 4. Data sources
@@ -101,11 +102,10 @@ One snapshot represents one Binance statement period. Re-importing the same peri
 | 4 | Dashboard and week-over-week changes | Allocation, concentration, stablecoin share and portfolio-period changes are correct |
 | 5 | Risk signals and stress tests | Concentration warnings, liquidity/price-change metrics and editable shock calculations handle unpriced and zero-value assets |
 | 6 | AI review and decisions | Preview exactly matches the provider payload; structured output and symbol allowlists are enforced |
-| 7 | Sharing and packaging checks | Public setup, secret handling, provider disclosures and licensing checks are complete |
 
 ## 9. Configuration and privacy
 
-`.env`: `COINGECKO_API_KEY`, `GEMINI_API_KEY`.
+`.env`: `COINGECKO_API_KEY`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL`.
 
 Never commit `.env`, statements or the database. Use made-up data in tests, demos and screenshots.
 
@@ -145,6 +145,8 @@ npm run dev
 
 The React app runs through Vite and proxies `/api` requests to the Express server. The server binds only to `127.0.0.1`.
 
-## 11. Open decisions
+## 11. Local PoC status
 
-No product-scope decisions are currently open. Provider and licensing terms should be reviewed again before public sharing.
+The local PoC is complete through Phase 6. The review flow previews an anonymized provider payload, requires explicit user consent, verifies that the payload has not changed, requests structured Gemini output, and validates required assessment text and symbol allowlists before saving the review. Users can also record decisions and rationale. See the [Gemini Integration Guide](./docs/Gemini%20Integration%20Guide.md) for configuration, privacy details, and troubleshooting.
+
+This is a single-user local application, not a packaged or public service. Phase 7 has been removed from the delivery plan; provider terms, licensing, and deployment security would need a fresh review before expanding beyond the local PoC.

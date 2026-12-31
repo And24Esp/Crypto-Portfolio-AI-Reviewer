@@ -1,6 +1,6 @@
 # Gemini Integration Guide
 
-This guide describes the current Gemini integration in Portfolio Compass and the lessons learned while getting it working. It is intended for future development and troubleshooting, not as an endorsement of any particular model or provider terms.
+This guide describes the current Gemini integration in Crypto Portfolio AI Reviewer and the lessons learned while getting it working. It is intended for future development and troubleshooting, not as an endorsement of any particular model or provider terms.
 
 ## How the integration works
 

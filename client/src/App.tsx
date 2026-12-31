@@ -348,7 +348,7 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <div>
-          <p className="eyebrow">Portfolio Compass</p>
+          <p className="eyebrow">Crypto Portfolio AI Reviewer</p>
           <h1>Weekly review</h1>
         </div>
         <label className="import-button">

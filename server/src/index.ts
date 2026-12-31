@@ -42,7 +42,7 @@ const upload = multer({
 app.get("/api/health", (_request, response) => {
   response.json({
     status: "ok",
-    service: "portfolio-compass",
+    service: "crypto-portfolio-ai-reviewer",
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
   });
 });
@@ -473,5 +473,5 @@ app.post("/api/decisions", (request, response) => {
 });
 
 app.listen(port, host, () => {
-  console.log(`Portfolio Compass server listening on http://${host}:${port}`);
+  console.log(`Crypto Portfolio AI Reviewer server listening on http://${host}:${port}`);
 });

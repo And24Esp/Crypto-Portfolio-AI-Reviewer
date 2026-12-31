@@ -47,7 +47,7 @@ test("buildReviewPayload contains no holding quantities or USD amounts", () => {
     { BTC: -40, ETH: -50, Stablecoins: 0, Altcoins: -70, Wrapped: -70, Other: -70 },
   );
   const serialized = JSON.stringify(payload);
-  assert.equal(payload.schemaVersion, "portfolio-compass-review/v1");
+  assert.equal(payload.schemaVersion, "crypto-portfolio-ai-reviewer/v1");
   assert.equal(serialized.includes('"quantity"'), false);
   assert.equal(serialized.includes('"usdValue"'), false);
   assert.deepEqual(payload.candidateSymbols, ["SOL"]);

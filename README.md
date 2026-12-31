@@ -1,6 +1,6 @@
 # Crypto Portfolio AI Reviewer — Local Proof of Concept
 
-Crypto Portfolio AI Reviewer is a local, read-only proof of concept that turns a Binance account statement into a priced snapshot, computes risk signals and asks an AI model to review them.
+Crypto Portfolio AI Reviewer is a local, read-only proof of concept that turns a Binance account statement into a priced snapshot, computes risk/opportunity signals and asks an AI model to review them.
 
 > **Status:** local PoC complete; delivery phases 0–6 are implemented. AI output is a prompt for your own research, not financial advice.
 
@@ -149,4 +149,4 @@ The React app runs through Vite and proxies `/api` requests to the Express serve
 
 The local PoC is complete through Phase 6. The review flow previews an anonymized provider payload, requires explicit user consent, verifies that the payload has not changed, requests structured Gemini output, and validates required assessment text and symbol allowlists before saving the review. Users can also record decisions and rationale. See the [Gemini Integration Guide](./docs/Gemini%20Integration%20Guide.md) for configuration, privacy details, and troubleshooting.
 
-This is a single-user local application, not a packaged or public service. Phase 7 has been removed from the delivery plan; provider terms, licensing, and deployment security would need a fresh review before expanding beyond the local PoC.
+This is a single-user local application, not a packaged or public service. Provider terms, licensing, and deployment security would need a fresh review before considering to expand beyond this local PoC.
